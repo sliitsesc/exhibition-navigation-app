@@ -1,35 +1,84 @@
+/* Root wrapper fixed at bottom, with safe-area awareness */
 .wrapper {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   width: calc(100% - 32px);
   max-width: 520px;
   z-index: 60;
   pointer-events: none;
 }
 
+/* List container sets up CSS variables for theming */
 .list {
+  --bn-blur: 12px;
+  --bn-bg: linear-gradient(180deg, rgba(255,255,255,0.85), rgba(255,255,255,0.7));
+  --bn-border: 1px solid rgba(120,130,160,0.18);
+  --bn-shadow: 0 8px 24px -6px rgba(8,15,30,0.18), 0 2px 6px rgba(8,15,30,0.08);
+  --bn-pillar-bg: linear-gradient(135deg, rgba(99,102,241,0.20), rgba(96,165,250,0.18));
+  --bn-active-color: #0f172a;
+  --bn-color: #475569;
+
+  position: relative;
   display: flex;
   gap: 12px;
-  background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.85));
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  padding: 10px;
-  border-radius: 14px;
-  box-shadow: 0 8px 20px rgba(8,15,30,0.12), 0 2px 6px rgba(8,15,30,0.06);
+  background: var(--bn-bg);
+  -webkit-backdrop-filter: blur(var(--bn-blur));
+  backdrop-filter: blur(var(--bn-blur));
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-radius: 18px;
+  border: var(--bn-border);
+  box-shadow: var(--bn-shadow);
   align-items: center;
   justify-content: space-between;
   pointer-events: auto;
+  overflow: hidden;
 }
 
-.item {
-  list-style: none;
-  flex: 1 1 0;
+/* Dark mode via media query; can also be toggled by adding a .dark ancestor */
+@media (prefers-color-scheme: dark) {
+  .list {
+    --bn-bg: linear-gradient(180deg, rgba(30,33,45,0.85), rgba(24,26,37,0.78));
+    --bn-border: 1px solid rgba(255,255,255,0.08);
+    --bn-shadow: 0 6px 22px -4px rgba(0,0,0,0.55), 0 2px 8px -2px rgba(0,0,0,0.4);
+    --bn-pillar-bg: linear-gradient(135deg, rgba(99,102,241,0.35), rgba(56,189,248,0.30));
+    --bn-active-color: #f8fafc;
+    --bn-color: #cbd5e1;
+  }
 }
+
+/* Active floating pill */
+.activePill {
+  position: absolute;
+  top: 6px; /* align inside padding */
+  height: calc(100% - 12px - env(safe-area-inset-bottom, 0px));
+  left: var(--pill-left, 0px);
+  width: var(--pill-width, 0px);
+  background: var(--bn-pillar-bg);
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(99,102,241,0.20), 0 2px 6px rgba(99,102,241,0.25);
+  transition: left 420ms cubic-bezier(.22,1.26,.48,1), width 420ms cubic-bezier(.22,1.26,.48,1), background 300ms ease;
+  z-index: 0;
+  pointer-events: none;
+  /* subtle sheen */
+  overflow: hidden;
+}
+
+.activePill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 30% 20%, rgba(255,255,255,0.35), transparent 60%);
+  opacity: 0.35;
+  mix-blend-mode: overlay;
+}
+
+.item { list-style: none; flex: 1 1 0; position: relative; z-index: 1; }
 
 .button {
   all: unset;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -37,16 +86,30 @@
   justify-content: center;
   width: 100%;
   padding: 8px 6px;
-  border-radius: 10px;
-  color: #475569; /* slate-600 */
+  border-radius: 12px;
+  color: var(--bn-color);
   text-align: center;
-  transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
+  font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 200ms ease, transform 200ms cubic-bezier(.22,1.26,.48,1);
+  will-change: transform;
 }
 
-.button:focus {
-  outline: 2px solid rgba(99,102,241,0.14);
-  outline-offset: 4px;
+.button:focus-visible { outline: 2px solid rgba(99,102,241,0.35); outline-offset: 4px; }
+
+.button:active { transform: scale(.92); }
+
+.button:active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(255,255,255,0.45), transparent 70%);
+  animation: tapFlash 520ms ease;
+  pointer-events: none;
+  border-radius: inherit;
 }
+
+@keyframes tapFlash { 0% { opacity:.55; } 100% { opacity:0; } }
 
 .icon svg {
   width: 26px;
@@ -59,16 +122,15 @@
   letter-spacing: 0.6px;
 }
 
-.active {
-  background: linear-gradient(90deg, rgba(99,102,241,0.12), rgba(96,165,250,0.06));
-  color: #0f172a; /* slate-900 */
-  transform: translateY(-4px);
-  box-shadow: 0 6px 18px rgba(99,102,241,0.12);
-}
+.active { color: var(--bn-active-color); }
 
 @media (min-width: 720px) {
-  .wrapper {
-    bottom: 28px;
-  }
+  .wrapper { bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
   .label { font-size: 12px }
+}
+
+/* Reduced motion: turn off pill animation */
+@media (prefers-reduced-motion: reduce) {
+  .activePill { transition: none; }
+  .button { transition: none; }
 }

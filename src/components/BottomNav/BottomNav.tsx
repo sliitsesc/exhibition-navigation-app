@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import styles from './BottomNav.module.css'
 
@@ -47,9 +47,44 @@ const defaultItems: NavItem[] = [
 
 export default function BottomNav({ items = defaultItems, activeIndex = 0, onChange }: BottomNavProps) {
   const router = useRouter()
+  const listRef = useRef<HTMLUListElement | null>(null)
+  const [pillDims, setPillDims] = useState<{ left: number; width: number }>({ left: 0, width: 0 })
+
+  // Measure the active item for pill placement
+  useLayoutEffect(() => {
+    const listEl = listRef.current
+    if (!listEl) return
+    const btns = listEl.querySelectorAll('button')
+    const activeBtn = btns[activeIndex] as HTMLElement | undefined
+    if (activeBtn) {
+      const { offsetLeft, offsetWidth } = activeBtn
+      setPillDims({ left: offsetLeft, width: offsetWidth })
+    }
+  }, [activeIndex, items.length])
+
+  // Re-measure on resize
+  useEffect(() => {
+    const handle = () => {
+      const listEl = listRef.current
+      if (!listEl) return
+      const btns = listEl.querySelectorAll('button')
+      const activeBtn = btns[activeIndex] as HTMLElement | undefined
+      if (activeBtn) {
+        setPillDims({ left: activeBtn.offsetLeft, width: activeBtn.offsetWidth })
+      }
+    }
+    window.addEventListener('resize', handle)
+    return () => window.removeEventListener('resize', handle)
+  }, [activeIndex])
+
   return (
     <nav className={styles.wrapper} role="navigation" aria-label="Bottom Navigation">
-      <ul className={styles.list}>
+      <ul
+        className={styles.list}
+        ref={listRef}
+        style={{ ['--pill-left' as any]: pillDims.left + 'px', ['--pill-width' as any]: pillDims.width + 'px' }}
+      >
+        <div className={styles.activePill} aria-hidden />
         {items.map((it, i) => {
           const active = i === activeIndex
           return (
@@ -58,18 +93,14 @@ export default function BottomNav({ items = defaultItems, activeIndex = 0, onCha
                 type="button"
                 aria-label={it.ariaLabel ?? it.label}
                 aria-pressed={active}
-                // mark help as disabled for now
                 disabled={it.key === 'help'}
                 aria-disabled={it.key === 'help'}
                 className={`${styles.button} ${active ? styles.active : ''} ${it.key === 'help' ? 'opacity-50 cursor-default' : ''}`}
                 onClick={() => {
-                  if (it.key === 'help') return // unclickable / inert
-                  if (onChange) onChange(i)
-                  if (it.key === 'explore') {
-                    router.push('/zones')
-                  } else if (it.key === 'scan') {
-                    router.push('/ss') // currently points to home; future implementation can update path
-                  }
+                  if (it.key === 'help') return
+                  if (onChange && i !== activeIndex) onChange(i)
+                  if (it.key === 'explore') router.push('/zones')
+                  else if (it.key === 'scan') router.push('/ss')
                 }}
               >
                 <span className={styles.icon} aria-hidden>

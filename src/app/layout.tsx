@@ -14,7 +14,8 @@ export default function RootLayout({
           content="Thurstan College Exhibition Navigation App"
         />
       </head>
-  <body>
+  {/* suppressHydrationWarning added because browser extensions (e.g. Grammarly) inject attributes into <body> before React hydrates, causing benign mismatches. */}
+  <body suppressHydrationWarning>
         <main id="__next_root">{children}</main>
       </body>
     </html>
